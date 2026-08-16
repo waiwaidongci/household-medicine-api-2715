@@ -86,7 +86,7 @@ func (h *MedicineHandler) List(c *gin.Context) {
 	page := parseIntDefault(c.Query("page"), 0)
 	pageSize := parseIntDefault(c.Query("page_size"), 0)
 
-	response, err := h.service.List(context.Background(), service.ListMedicinesInput{
+	response, err := h.service.List(c.Request.Context(), service.ListMedicinesInput{
 		Location: c.Query("location"),
 		Page:     page,
 		PageSize: pageSize,
