@@ -73,10 +73,10 @@ func (r *SQLiteRepository) GetByID(ctx context.Context, id int64) (*model.Medici
 	row := r.db.QueryRowContext(ctx, "SELECT"+medicineColumns+" FROM medicines WHERE id = ?", id)
 	medicine, err := scanMedicine(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, model.WrapStorageError("get medicine", model.ErrNotFound)
+		return nil, model.ErrNotFound
 	}
 	if err != nil {
-		return nil, model.WrapStorageError("get medicine", err)
+		return nil, err
 	}
 	return medicine, nil
 }
@@ -92,7 +92,7 @@ func (r *SQLiteRepository) List(ctx context.Context, filter ListFilter) ([]model
 	var total int64
 	countQuery := "SELECT COUNT(*) FROM medicines" + whereClause
 	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
-		return nil, 0, model.WrapStorageError("count medicines", err)
+		return nil, 0, fmt.Errorf("count medicines: %w", err)
 	}
 
 	offset := (filter.Page - 1) * filter.PageSize
@@ -102,7 +102,7 @@ func (r *SQLiteRepository) List(ctx context.Context, filter ListFilter) ([]model
 
 	rows, err := r.db.QueryContext(ctx, listQuery, listArgs...)
 	if err != nil {
-		return nil, 0, model.WrapStorageError("list medicines", err)
+		return nil, 0, fmt.Errorf("list medicines: %w", err)
 	}
 	defer rows.Close()
 
@@ -110,12 +110,12 @@ func (r *SQLiteRepository) List(ctx context.Context, filter ListFilter) ([]model
 	for rows.Next() {
 		medicine, err := scanMedicine(rows)
 		if err != nil {
-			return nil, 0, model.WrapStorageError("scan medicine list", err)
+			return nil, 0, err
 		}
 		items = append(items, *medicine)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, model.WrapStorageError("iterate medicines", err)
+		return nil, 0, fmt.Errorf("iterate medicines: %w", err)
 	}
 
 	return items, total, nil

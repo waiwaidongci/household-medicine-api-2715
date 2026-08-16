@@ -125,7 +125,7 @@ func (s *Service) Create(ctx context.Context, input CreateMedicineInput) (Medici
 func (s *Service) Get(ctx context.Context, id int64) (MedicineResponse, error) {
 	medicine, err := s.repo.GetByID(ctx, id)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("get medicine: %w", err)
+		return MedicineResponse{}, err
 	}
 	return toResponse(medicine), nil
 }
@@ -138,7 +138,7 @@ func (s *Service) List(ctx context.Context, input ListMedicinesInput) (ListMedic
 		PageSize: pageSize,
 	})
 	if err != nil {
-		return ListMedicinesResult{}, fmt.Errorf("list medicines: %w", err)
+		return ListMedicinesResult{}, err
 	}
 
 	responseItems := make([]MedicineResponse, 0, len(items))
@@ -175,7 +175,7 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateMedicineInpu
 
 	existing, err := s.repo.GetByID(ctx, id)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("get medicine for update: %w", err)
+		return MedicineResponse{}, err
 	}
 
 	now := s.now().UTC()
@@ -195,7 +195,7 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateMedicineInpu
 
 	updated, err := s.repo.Update(ctx, existing)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("update medicine: %w", err)
+		return MedicineResponse{}, err
 	}
 
 	return toResponse(updated), nil
@@ -212,7 +212,7 @@ func (s *Service) UpdateStock(ctx context.Context, id int64, input UpdateStockIn
 
 	medicine, err := s.repo.GetByID(ctx, id)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("get medicine for stock: %w", err)
+		return MedicineResponse{}, err
 	}
 
 	nextQuantity := medicine.Quantity
@@ -228,7 +228,7 @@ func (s *Service) UpdateStock(ctx context.Context, id int64, input UpdateStockIn
 
 	updated, err := s.repo.UpdateQuantity(ctx, id, nextQuantity)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("update stock: %w", err)
+		return MedicineResponse{}, err
 	}
 	return toResponse(updated), nil
 }
@@ -236,7 +236,7 @@ func (s *Service) UpdateStock(ctx context.Context, id int64, input UpdateStockIn
 func (s *Service) MarkNearExpiry(ctx context.Context, id int64, nearExpiry bool) (MedicineResponse, error) {
 	updated, err := s.repo.MarkNearExpiry(ctx, id, nearExpiry)
 	if err != nil {
-		return MedicineResponse{}, fmt.Errorf("mark near expiry: %w", err)
+		return MedicineResponse{}, err
 	}
 	return toResponse(updated), nil
 }
