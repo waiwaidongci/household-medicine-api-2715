@@ -225,6 +225,8 @@ func respondServiceError(c *gin.Context, err error) {
 		respondError(c, http.StatusNotFound, err)
 	case errors.Is(err, model.ErrInvalidInput):
 		respondError(c, http.StatusBadRequest, err)
+	case errors.Is(err, model.ErrMalformedRecord):
+		respondError(c, http.StatusUnprocessableEntity, err)
 	default:
 		log.Printf("medicine request failed: %v", err)
 		respondError(c, http.StatusInternalServerError, errors.New("internal server error"))

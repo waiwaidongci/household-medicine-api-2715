@@ -127,6 +127,9 @@ func (s *Service) Get(ctx context.Context, id int64) (MedicineResponse, error) {
 	if err != nil {
 		return MedicineResponse{}, err
 	}
+	if medicine == nil {
+		return MedicineResponse{}, model.ErrNotFound
+	}
 	return toResponse(medicine), nil
 }
 
@@ -143,6 +146,9 @@ func (s *Service) List(ctx context.Context, input ListMedicinesInput) (ListMedic
 
 	responseItems := make([]MedicineResponse, 0, len(items))
 	for _, item := range items {
+		if item.ID == 0 && item.Name == "" && item.ExpiryDate.IsZero() {
+			return ListMedicinesResult{}, fmt.Errorf("%w: empty medicine in list", model.ErrMalformedRecord)
+		}
 		responseItems = append(responseItems, toResponse(&item))
 	}
 
