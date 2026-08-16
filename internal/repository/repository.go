@@ -237,6 +237,9 @@ func scanMedicine(row scanner) (*model.Medicine, error) {
 	}
 
 	parsedExpiry, err := time.Parse(model.DateLayout, expiryDate)
+	if expiryDate == "" {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("parse medicine expiry date: %w", err)
 	}
