@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ type fakeRepository struct {
 	updated          *model.Medicine
 	updatedQuantity  int
 	adjustedDelta    int
-	adjustedCalled   bool
 	markedNearExpiry bool
 	listItems        []model.Medicine
 	listTotal        int64
@@ -62,21 +60,10 @@ func (f *fakeRepository) UpdateQuantity(ctx context.Context, id int64, quantity 
 
 func (f *fakeRepository) AdjustQuantity(ctx context.Context, id int64, delta int) (*model.Medicine, error) {
 	f.adjustedDelta = delta
-	f.adjustedCalled = true
-	if f.err != nil {
-		return nil, f.err
-	}
-	if f.stored == nil || f.stored.ID != id {
-		return nil, model.ErrNotFound
-	}
-	next := f.stored.Quantity + delta
-	if next < 0 {
-		return nil, fmt.Errorf("%w: resulting quantity must be >= 0", model.ErrInvalidInput)
-	}
 	updated := *f.stored
-	updated.Quantity = next
+	updated.Quantity += delta
 	f.stored = &updated
-	return f.stored, nil
+	return f.stored, f.err
 }
 
 func (f *fakeRepository) MarkNearExpiry(ctx context.Context, id int64, nearExpiry bool) (*model.Medicine, error) {
@@ -178,7 +165,7 @@ func TestUpdateStockWithDelta(t *testing.T) {
 	if response.Quantity != 3 {
 		t.Fatalf("UpdateStock() quantity = %d, want 3", response.Quantity)
 	}
-	if !repo.adjustedCalled || repo.adjustedDelta != -2 {
+	if repo.adjustedDelta != -2 {
 		t.Fatalf("repository adjusted delta = %d, want -2", repo.adjustedDelta)
 	}
 }

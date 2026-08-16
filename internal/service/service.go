@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"household-medicine-api/internal/model"
@@ -77,8 +76,6 @@ type Service struct {
 	repo           Repository
 	nearExpiryDays int
 	now            func() time.Time
-	cache          map[int64]model.Medicine
-	cacheMu        sync.RWMutex
 }
 
 func New(repo Repository, nearExpiryDays int) *Service {
@@ -89,7 +86,6 @@ func New(repo Repository, nearExpiryDays int) *Service {
 		repo:           repo,
 		nearExpiryDays: nearExpiryDays,
 		now:            time.Now,
-		cache:          make(map[int64]model.Medicine),
 	}
 }
 
@@ -123,28 +119,15 @@ func (s *Service) Create(ctx context.Context, input CreateMedicineInput) (Medici
 	if err != nil {
 		return MedicineResponse{}, err
 	}
-	s.cacheMu.Lock()
-	s.cache[created.ID] = *created
-	s.cacheMu.Unlock()
 
 	return toResponse(created), nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (MedicineResponse, error) {
-	s.cacheMu.RLock()
-	cached, ok := s.cache[id]
-	s.cacheMu.RUnlock()
-	if ok {
-		return toResponse(&cached), nil
-	}
-
 	medicine, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return MedicineResponse{}, err
 	}
-	s.cacheMu.Lock()
-	s.cache[id] = *medicine
-	s.cacheMu.Unlock()
 	return toResponse(medicine), nil
 }
 
@@ -215,21 +198,12 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateMedicineInpu
 	if err != nil {
 		return MedicineResponse{}, err
 	}
-	s.cacheMu.Lock()
-	s.cache[id] = *updated
-	s.cacheMu.Unlock()
 
 	return toResponse(updated), nil
 }
 
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	if err := s.repo.Delete(ctx, id); err != nil {
-		return err
-	}
-	s.cacheMu.Lock()
-	delete(s.cache, id)
-	s.cacheMu.Unlock()
-	return nil
+	return s.repo.Delete(ctx, id)
 }
 
 func (s *Service) UpdateStock(ctx context.Context, id int64, input UpdateStockInput) (MedicineResponse, error) {
@@ -237,35 +211,26 @@ func (s *Service) UpdateStock(ctx context.Context, id int64, input UpdateStockIn
 		return MedicineResponse{}, fmt.Errorf("%w: provide either quantity or delta", model.ErrInvalidInput)
 	}
 
+	if input.Quantity != nil {
+		nextQuantity := *input.Quantity
+		if nextQuantity < 0 {
+			return MedicineResponse{}, fmt.Errorf("%w: resulting quantity must be >= 0", model.ErrInvalidInput)
+		}
+		updated, err := s.repo.UpdateQuantity(ctx, id, nextQuantity)
+		if err != nil {
+			return MedicineResponse{}, err
+		}
+		return toResponse(updated), nil
+	}
 	if input.Delta != nil {
-		// Delegate the read-modify-write to the database so concurrent
-		// adjustments are applied atomically instead of overwriting each
-		// other in application memory.
 		updated, err := s.repo.AdjustQuantity(ctx, id, *input.Delta)
 		if err != nil {
 			return MedicineResponse{}, err
 		}
-		// Invalidate the cache entry: under concurrency the returned
-		// snapshot may already be stale, so force the next Get to re-read.
-		s.cacheMu.Lock()
-		delete(s.cache, id)
-		s.cacheMu.Unlock()
 		return toResponse(updated), nil
 	}
 
-	nextQuantity := *input.Quantity
-	if nextQuantity < 0 {
-		return MedicineResponse{}, fmt.Errorf("%w: resulting quantity must be >= 0", model.ErrInvalidInput)
-	}
-
-	updated, err := s.repo.UpdateQuantity(ctx, id, nextQuantity)
-	if err != nil {
-		return MedicineResponse{}, err
-	}
-	s.cacheMu.Lock()
-	s.cache[id] = *updated
-	s.cacheMu.Unlock()
-	return toResponse(updated), nil
+	return MedicineResponse{}, fmt.Errorf("%w: provide either quantity or delta", model.ErrInvalidInput)
 }
 
 func (s *Service) MarkNearExpiry(ctx context.Context, id int64, nearExpiry bool) (MedicineResponse, error) {
@@ -273,9 +238,6 @@ func (s *Service) MarkNearExpiry(ctx context.Context, id int64, nearExpiry bool)
 	if err != nil {
 		return MedicineResponse{}, err
 	}
-	s.cacheMu.Lock()
-	s.cache[id] = *updated
-	s.cacheMu.Unlock()
 	return toResponse(updated), nil
 }
 

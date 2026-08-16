@@ -193,11 +193,8 @@ func (r *SQLiteRepository) UpdateQuantity(ctx context.Context, id int64, quantit
 }
 
 func (r *SQLiteRepository) AdjustQuantity(ctx context.Context, id int64, delta int) (*model.Medicine, error) {
-	result, err := r.db.ExecContext(ctx, `
-		UPDATE medicines
-		SET quantity = quantity + ?, updated_at = ?
-		WHERE id = ? AND quantity + ? >= 0
-	`,
+	result, err := r.db.ExecContext(ctx,
+		"UPDATE medicines SET quantity = quantity + ?, updated_at = ? WHERE id = ? AND quantity + ? >= 0",
 		delta,
 		time.Now().UTC().Format(time.RFC3339Nano),
 		id,
@@ -212,13 +209,15 @@ func (r *SQLiteRepository) AdjustQuantity(ctx context.Context, id int64, delta i
 		return nil, fmt.Errorf("read adjusted medicine count: %w", err)
 	}
 	if affected == 0 {
-		// Either the medicine doesn't exist or the adjustment would make
-		// the quantity negative. Distinguish the two so callers get the
-		// right error.
-		if _, err := r.GetByID(ctx, id); err != nil {
-			return nil, err
+		var quantity int
+		err := r.db.QueryRowContext(ctx, "SELECT quantity FROM medicines WHERE id = ?", id).Scan(&quantity)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, model.ErrNotFound
 		}
-		return nil, fmt.Errorf("%w: resulting quantity must be >= 0", model.ErrInvalidInput)
+		if err != nil {
+			return nil, fmt.Errorf("read medicine quantity: %w", err)
+		}
+		return nil, model.ErrInsufficientStock
 	}
 
 	return r.GetByID(ctx, id)
