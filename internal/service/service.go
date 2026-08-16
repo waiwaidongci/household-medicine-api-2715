@@ -140,6 +140,7 @@ func (s *Service) List(ctx context.Context, input ListMedicinesInput) (ListMedic
 	if err != nil {
 		return ListMedicinesResult{}, err
 	}
+
 	responseItems := make([]MedicineResponse, 0, len(items))
 	for _, item := range items {
 		responseItems = append(responseItems, toResponse(&item))

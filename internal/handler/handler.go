@@ -83,8 +83,8 @@ func (h *MedicineHandler) Create(c *gin.Context) {
 }
 
 func (h *MedicineHandler) List(c *gin.Context) {
-	page := parseIntDefault(c.Query("page"), 0)
-	pageSize := parseIntDefault(c.Query("page_size"), 0)
+	page := parseListQuery(c, "page")
+	pageSize := parseListQuery(c, "page_size")
 
 	response, err := h.service.List(c.Request.Context(), service.ListMedicinesInput{
 		Location: c.Query("location"),
@@ -217,6 +217,10 @@ func parseIntDefault(value string, fallback int) int {
 		return fallback
 	}
 	return parsed
+}
+
+func parseListQuery(c *gin.Context, key string) int {
+	return parseIntDefault(c.Query(key), 0)
 }
 
 func respondServiceError(c *gin.Context, err error) {
