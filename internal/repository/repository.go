@@ -17,6 +17,7 @@ type Repository interface {
 	Update(ctx context.Context, medicine *model.Medicine) (*model.Medicine, error)
 	Delete(ctx context.Context, id int64) error
 	UpdateQuantity(ctx context.Context, id int64, quantity int) (*model.Medicine, error)
+	AdjustQuantity(ctx context.Context, id int64, delta int) (*model.Medicine, error)
 	MarkNearExpiry(ctx context.Context, id int64, nearExpiry bool) (*model.Medicine, error)
 }
 
@@ -186,6 +187,38 @@ func (r *SQLiteRepository) UpdateQuantity(ctx context.Context, id int64, quantit
 	}
 	if affected == 0 {
 		return nil, model.ErrNotFound
+	}
+
+	return r.GetByID(ctx, id)
+}
+
+func (r *SQLiteRepository) AdjustQuantity(ctx context.Context, id int64, delta int) (*model.Medicine, error) {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE medicines
+		SET quantity = quantity + ?, updated_at = ?
+		WHERE id = ? AND quantity + ? >= 0
+	`,
+		delta,
+		time.Now().UTC().Format(time.RFC3339Nano),
+		id,
+		delta,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("adjust medicine quantity: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("read adjusted medicine count: %w", err)
+	}
+	if affected == 0 {
+		// Either the medicine doesn't exist or the adjustment would make
+		// the quantity negative. Distinguish the two so callers get the
+		// right error.
+		if _, err := r.GetByID(ctx, id); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: resulting quantity must be >= 0", model.ErrInvalidInput)
 	}
 
 	return r.GetByID(ctx, id)
