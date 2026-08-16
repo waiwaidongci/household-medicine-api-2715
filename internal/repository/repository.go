@@ -91,7 +91,7 @@ func (r *SQLiteRepository) List(ctx context.Context, filter ListFilter) ([]model
 
 	var total int64
 	countQuery := "SELECT COUNT(*) FROM medicines" + whereClause
-	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(context.Background(), countQuery, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count medicines: %w", err)
 	}
 
@@ -100,7 +100,7 @@ func (r *SQLiteRepository) List(ctx context.Context, filter ListFilter) ([]model
 		" ORDER BY expiry_date ASC, id ASC LIMIT ? OFFSET ?"
 	listArgs := append(append([]any{}, args...), filter.PageSize, offset)
 
-	rows, err := r.db.QueryContext(ctx, listQuery, listArgs...)
+	rows, err := r.db.QueryContext(context.Background(), listQuery, listArgs...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list medicines: %w", err)
 	}

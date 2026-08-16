@@ -131,6 +131,8 @@ func (s *Service) Get(ctx context.Context, id int64) (MedicineResponse, error) {
 }
 
 func (s *Service) List(ctx context.Context, input ListMedicinesInput) (ListMedicinesResult, error) {
+	ctx = context.Background()
+
 	page, pageSize := normalizePagination(input.Page, input.PageSize)
 	items, total, err := s.repo.List(ctx, repository.ListFilter{
 		Location: strings.TrimSpace(input.Location),
